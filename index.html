@@ -76,7 +76,7 @@ async function unlock(password,remember){
     var enc=new TextEncoder();
     var baseKey=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveKey"]);
     setStatus("正在加载…",false,true);
-    var resp=await fetch("data.bin",{cache:"force-cache"});
+    var resp=await fetch("data.bin",{cache:"no-cache"});
     if(!resp.ok)throw new Error("load");
     var buf=new Uint8Array(await resp.arrayBuffer());
     var salt=buf.slice(0,16),iv=buf.slice(16,28),ct=buf.slice(28);
