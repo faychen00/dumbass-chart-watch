@@ -76,9 +76,7 @@ async function unlock(password,remember){
     var enc=new TextEncoder();
     var baseKey=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveKey"]);
     setStatus("正在加载…",false,true);
-    var resp=await fetch("data.bin",{cache:"no-cache"});
-    if(!resp.ok)throw new Error("load");
-    var buf=new Uint8Array(await resp.arrayBuffer());
+    var buf=await dataPromise;
     var salt=buf.slice(0,16),iv=buf.slice(16,28),ct=buf.slice(28);
     var key=await crypto.subtle.deriveKey(
       {name:"PBKDF2",salt:salt,iterations:ITER,hash:"SHA-256"},
@@ -99,11 +97,24 @@ async function unlock(password,remember){
   }catch(e){
     btn.disabled=false;pwEl.disabled=false;
     lsDel();
-    setStatus("密码错误，请重试。",true,false);
+    setStatus(e&&e.message==="load"?"加载失败，检查网络后刷新页面":"密码错误，请重试。",true,false);
     card.classList.remove("shake");void card.offsetWidth;card.classList.add("shake");
     pwEl.value="";pwEl.focus();
   }
 }
+var dataPromise=(async function(){
+  var resp=await fetch("data.bin",{cache:"default"});
+  if(!resp.ok)throw new Error("load");
+  var total=+(resp.headers.get("content-length")||0),loaded=0,chunks=[];
+  var reader=resp.body.getReader();
+  while(true){var r=await reader.read();if(r.done)break;chunks.push(r.value);loaded+=r.value.length;
+    if(total&&!btn.disabled)setStatus("正在预加载 "+Math.min(99,Math.round(loaded/total*100))+"%",false,true);}
+  var buf=new Uint8Array(loaded),off=0;
+  chunks.forEach(function(c){buf.set(c,off);off+=c.length});
+  if(!btn.disabled)setStatus("已就绪，输入密码解锁",false,false);
+  return buf;
+})();
+dataPromise.catch(function(){setStatus("加载失败，检查网络后刷新页面",true,false)});
 btn.addEventListener("click",function(){
   var v=pwEl.value;
   if(!v){setStatus("请输入密码。",true,false);pwEl.focus();return;}
